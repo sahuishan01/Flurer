@@ -86,6 +86,7 @@ pub async fn close_window(
             }
         }
         app.exit(0);
+        std::process::exit(0);
     }
     Ok(())
 }
@@ -139,6 +140,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                 } else {
                     crate::sizecache::flush(&app_handle);
                     app_handle.exit(0);
+                    std::process::exit(0);
                 }
             }
         });
