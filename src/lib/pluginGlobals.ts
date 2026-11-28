@@ -38,6 +38,11 @@ export function publishPluginGlobals<TPlugin>(hooks: {
   attachChildWebviewShortcuts: (label: string, pluginId?: string) => void;
   /** The shared UI kit, for a plugin's own settings panel. */
   uiKit: Record<string, unknown>;
+  /** Theme helpers so plugins (including child webviews) can read and subscribe to Flurer's theme. */
+  theme?: {
+    getTheme: () => Record<string, string>;
+    onThemeChange: (cb: (theme: Record<string, string>) => void) => () => void;
+  };
 }) {
   const targets: any[] = [globalThis];
   if (typeof window !== "undefined" && (window as any) !== globalThis) {
@@ -57,5 +62,8 @@ export function publishPluginGlobals<TPlugin>(hooks: {
     // import from src/ — it reaches these through the global instead, the
     // same way it reaches Solid.
     w.FlurerUI = hooks.uiKit;
+    if (hooks.theme) {
+      w.FlurerTheme = hooks.theme;
+    }
   }
 }

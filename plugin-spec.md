@@ -402,3 +402,23 @@ To ensure accelerator shortcuts continue working while the user interacts with c
      }
    });
    ```
+
+3. **Safe Bounds Enforcement**:
+   Flurer's API gateway automatically clamps `plugin:webview|create_webview`, `plugin:webview|set_webview_position`, and `plugin:webview|set_webview_size` to the safe content area (below `.command-bar` and to the right of `.view-rail` and any visible `.sidebar`). Child webviews cannot overlap core app controls or window chrome.
+
+## 10. Accessing Flurer's Theme (`window.FlurerTheme`)
+
+DOM-based plugins automatically inherit Flurer's CSS custom properties (`--bg-color`, `--panel-bg`, `--text-color`, `--text-muted`, `--accent`, `--border-color`, `--hover-bg`, `--selected-bg`, `--glass-blur`, `--glass-opacity`).
+
+For plugins that need resolved theme values in JavaScript (for example, to style a `<canvas>` or forward styles into a child webview), use `window.FlurerTheme`:
+
+```ts
+// Read current theme mode, theme name, and resolved CSS variables:
+const theme = window.FlurerTheme.getTheme();
+// { mode: "dark" | "light", theme: "...", bgColor, panelBg, textColor, textMuted, accent, borderColor, hoverBg, selectedBg, glassBlur, glassOpacity }
+
+// Subscribe to live theme/mode/accent changes:
+const unsubscribe = window.FlurerTheme.onThemeChange((nextTheme) => {
+  applyTheme(nextTheme);
+});
+```

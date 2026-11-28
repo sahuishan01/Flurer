@@ -92,6 +92,76 @@ const realTransport: GatewayTransport = {
 };
 
 /**
+ * Safe content-area bounds for child webviews created by plugins so they
+ * cannot overlap the main app's top CommandBar (window controls / close button)
+ * or left ViewRail.
+ */
+function getSafeWebviewBounds() {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return { minX: 0, minY: 0, maxWidth: Infinity, maxHeight: Infinity };
+  }
+  const commandBar = document.querySelector(".command-bar");
+  const viewRail = document.querySelector(".view-rail");
+  const sidebarResizer = document.querySelector(".sidebar-resizer");
+  const sidebar = document.querySelector(".sidebar");
+
+  const minY = commandBar ? Math.ceil(commandBar.getBoundingClientRect().bottom) : 0;
+  let minX = viewRail ? Math.ceil(viewRail.getBoundingClientRect().right) : 0;
+  const sidebarEl = sidebarResizer ?? sidebar;
+  if (sidebarEl) {
+    const rect = sidebarEl.getBoundingClientRect();
+    if (rect.width > 0) {
+      minX = Math.max(minX, Math.ceil(rect.right));
+    }
+  }
+  const maxWidth = Math.max(0, window.innerWidth - minX);
+  const maxHeight = Math.max(0, window.innerHeight - minY);
+  return { minX, minY, maxWidth, maxHeight };
+}
+
+function clampWebviewArgs(cmd: string, args?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!args) return args;
+  const { minX, minY, maxWidth, maxHeight } = getSafeWebviewBounds();
+
+  if (cmd === "plugin:webview|create_webview") {
+    const opts = (args.options && typeof args.options === "object"
+      ? { ...(args.options as Record<string, unknown>) }
+      : { ...args }) as Record<string, unknown>;
+
+    const x = typeof opts.x === "number" ? Math.max(minX, opts.x) : minX;
+    const y = typeof opts.y === "number" ? Math.max(minY, opts.y) : minY;
+    const availW = Math.max(0, window.innerWidth - x);
+    const availH = Math.max(0, window.innerHeight - y);
+    opts.x = x;
+    opts.y = y;
+    if (typeof opts.width === "number") opts.width = Math.min(opts.width, availW);
+    if (typeof opts.height === "number") opts.height = Math.min(opts.height, availH);
+
+    return args.options && typeof args.options === "object"
+      ? { ...args, options: opts }
+      : opts;
+  }
+
+  if (cmd === "plugin:webview|set_webview_position" && args.position && typeof args.position === "object") {
+    const pos = { ...(args.position as Record<string, unknown>) };
+    const inner = (pos.Logical ?? pos.Physical ?? pos) as Record<string, unknown>;
+    if (typeof inner.x === "number") inner.x = Math.max(minX, inner.x);
+    if (typeof inner.y === "number") inner.y = Math.max(minY, inner.y);
+    return { ...args, position: pos };
+  }
+
+  if (cmd === "plugin:webview|set_webview_size" && args.size && typeof args.size === "object") {
+    const size = { ...(args.size as Record<string, unknown>) };
+    const inner = (size.Logical ?? size.Physical ?? size) as Record<string, unknown>;
+    if (typeof inner.width === "number") inner.width = Math.min(inner.width, maxWidth);
+    if (typeof inner.height === "number") inner.height = Math.min(inner.height, maxHeight);
+    return { ...args, size };
+  }
+
+  return args;
+}
+
+/**
  * Build the `window` a plugin sees: the real window, with the gated
  * APIs replaced.
  */
@@ -107,7 +177,8 @@ function scopedWindow(
       const allowed = await ensurePermission(pluginId, pluginName, permission);
       if (!allowed) throw new PermissionDeniedError(pluginName, permission);
     }
-    return transport.invoke(cmd, args, options);
+    const safeArgs = clampWebviewArgs(cmd, args);
+    return transport.invoke(cmd, safeArgs, options);
   };
 
   // The shell plugin's API is not a Tauri command, so it needs its own

@@ -139,11 +139,48 @@ export const pluginRegistry = {
 // The publishing itself lives in pluginGlobals.ts, so that the tests
 // can check what is (and is not) published without importing Solid's
 // JSX — which Bun's test transpiler cannot compile.
+export function getFlurerTheme(): Record<string, string> {
+  if (typeof document === "undefined") return {};
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  const v = (name: string) => cs.getPropertyValue(name).trim();
+  return {
+    mode: root.dataset.mode || "light",
+    theme: root.dataset.theme || "",
+    bgColor: v("--bg-color"),
+    panelBg: v("--panel-bg"),
+    textColor: v("--text-color"),
+    textMuted: v("--text-muted"),
+    accent: v("--accent"),
+    borderColor: v("--border-color"),
+    hoverBg: v("--hover-bg"),
+    selectedBg: v("--selected-bg"),
+    glassBlur: v("--glass-blur"),
+    glassOpacity: v("--glass-opacity"),
+  };
+}
+
+export function onFlurerThemeChange(cb: (theme: Record<string, string>) => void): () => void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+    return () => {};
+  }
+  const observer = new MutationObserver(() => cb(getFlurerTheme()));
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-mode", "data-theme", "style", "class"],
+  });
+  return () => observer.disconnect();
+}
+
 publishPluginGlobals({
   registerPlugin: (plugin: PluginInfo) => pluginRegistry.register(plugin),
   attachChildWebviewShortcuts: (label: string, pluginId?: string) =>
     TauriCore.invoke("attach_child_webview_shortcuts", { label, pluginId }),
   uiKit: { CollapsibleSection, FieldRow, FieldGroup },
+  theme: {
+    getTheme: getFlurerTheme,
+    onThemeChange: onFlurerThemeChange,
+  },
 });
 
 /**

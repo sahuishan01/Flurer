@@ -80,6 +80,11 @@ pub async fn close_window(
     } else {
         save_current_window_metrics(&app);
         crate::sizecache::flush(&app);
+        for (label, wv) in app.webviews() {
+            if label != "main" {
+                let _ = wv.close();
+            }
+        }
         app.exit(0);
     }
     Ok(())
