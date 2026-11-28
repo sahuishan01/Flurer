@@ -82,9 +82,11 @@ pub async fn close_window(
         crate::sizecache::flush(&app);
         for (label, wv) in app.webviews() {
             if label != "main" {
+                let _ = wv.hide();
                 let _ = wv.close();
             }
         }
+        let _ = window.hide();
         app.exit(0);
         std::process::exit(0);
     }
@@ -139,6 +141,13 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                     shortcuts::hide_main_window(&app_handle);
                 } else {
                     crate::sizecache::flush(&app_handle);
+                    for (label, wv) in app_handle.webviews() {
+                        if label != "main" {
+                            let _ = wv.hide();
+                            let _ = wv.close();
+                        }
+                    }
+                    shortcuts::hide_main_window(&app_handle);
                     app_handle.exit(0);
                     std::process::exit(0);
                 }
